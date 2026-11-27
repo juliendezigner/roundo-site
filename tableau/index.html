@@ -295,6 +295,17 @@ const montrer = id => ECRANS.forEach(e => $(e).hidden = e !== id);
 
 // ---------- Connexion par code ----------
 let adresse = '';
+// Sur iPhone, l'app de l'écran d'accueil est souvent rechargée pendant qu'on
+// va lire le code dans Mail : l'adresse en mémoire serait perdue. On la garde
+// 30 minutes, le temps qu'un code reste utile.
+const CLE_ATTENTE = 'roundo-tableau-attente-' + ici;
+const garderAttente = a => { try { localStorage.setItem(CLE_ATTENTE, JSON.stringify({adresse:a, quand:Date.now()})); } catch(_){} };
+const oublierAttente = () => { try { localStorage.removeItem(CLE_ATTENTE); } catch(_){} };
+const lireAttente = () => { try { const v = JSON.parse(localStorage.getItem(CLE_ATTENTE)); return v && v.adresse && Date.now() - v.quand < 30*60*1000 ? v.adresse : null; } catch(_){ return null; } };
+const montrerCode = () => {
+  $('code-pour').textContent = `Code envoyé à ${adresse}. Il arrive en général en moins d'une minute.`;
+  $('f-email').hidden = true; $('f-code').hidden = false; $('code').value = ''; $('code').focus();
+};
 $('f-email').addEventListener('submit', async e => {
   e.preventDefault(); $('e-email').hidden = true;
   adresse = $('email').value.trim().toLowerCase();
@@ -307,8 +318,8 @@ $('f-email').addEventListener('submit', async e => {
     $('e-email').textContent = /signups? not allowed|not found/i.test(error.message) ? "Aucun compte Roundo n'utilise cette adresse." : error.message;
     $('e-email').hidden = false; return;
   }
-  $('code-pour').textContent = `Code envoyé à ${adresse}. Il arrive en général en moins d'une minute.`;
-  $('f-email').hidden = true; $('f-code').hidden = false; $('code').value = ''; $('code').focus();
+  garderAttente(adresse);
+  montrerCode();
 });
 $('f-code').addEventListener('submit', async e => {
   e.preventDefault(); $('e-code').hidden = true;
@@ -318,16 +329,21 @@ $('f-code').addEventListener('submit', async e => {
   const { error } = await sb.auth.verifyOtp({ email: adresse, token: code, type: 'email' });
   $('b-code').disabled = false;
   if (error) { $('e-code').textContent = "Code incorrect ou expiré. Vérifie-le, ou redemande un code."; $('e-code').hidden = false; return; }
+  oublierAttente();
   charger();
 });
-$('autre-adresse').addEventListener('click', () => { $('f-code').hidden = true; $('f-email').hidden = false; $('email').focus(); });
-document.querySelectorAll('[data-deconnexion]').forEach(b => b.addEventListener('click', async () => { await sb.auth.signOut(); $('f-code').hidden = true; $('f-email').hidden = false; montrer('porte'); }));
+$('autre-adresse').addEventListener('click', () => { oublierAttente(); $('f-code').hidden = true; $('f-email').hidden = false; $('email').focus(); });
+document.querySelectorAll('[data-deconnexion]').forEach(b => b.addEventListener('click', async () => { oublierAttente(); await sb.auth.signOut(); $('f-code').hidden = true; $('f-email').hidden = false; montrer('porte'); }));
 $('reessayer').addEventListener('click', () => charger());
 $('rafraichir').addEventListener('click', () => charger());
 
 async function charger(){
   const { data: { session } } = await sb.auth.getSession();
-  if (!session) { montrer('porte'); return; }
+  if (!session) {
+    const enAttente = lireAttente();
+    if (enAttente && $('f-code').hidden) { adresse = enAttente; montrerCode(); }
+    montrer('porte'); return;
+  }
   if ($('tableau').hidden) montrer('chargement');
   const { data, error } = await sb.rpc('tableau_de_bord');
   if (error) {
