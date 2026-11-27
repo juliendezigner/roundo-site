@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#131816">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Roundo">
+<title>Roundo · Tableau</title>
+<style>
+@font-face{font-family:"General Sans";font-weight:400;font-display:swap;src:url(polices/GeneralSans-Regular.otf) format("opentype")}
+@font-face{font-family:"General Sans";font-weight:500;font-display:swap;src:url(polices/GeneralSans-Medium.otf) format("opentype")}
+@font-face{font-family:"General Sans";font-weight:600;font-display:swap;src:url(polices/GeneralSans-Semibold.otf) format("opentype")}
+/* Palette sombre de l'app (lib/couleurs.ts). */
+:root{
+  color-scheme:dark;
+  --fond:#131816; --fond-doux:#1f2624; --surface:#19201e; --bordure:#2c3532;
+  --texte:#ffffff; --texte-clair:#c9cfcc; --texte-doux:#8b918f;
+  --accent:#2acb96; --accent-fond:rgba(42,203,150,.12);
+  --rouge:#f84b5f; --cyan:#7fffec; --ambre:#f5b83c; --ambre-fond:rgba(245,184,60,.08); --rose:#e741bb;
+  --police:"General Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--fond);color:var(--texte);font-family:var(--police);font-size:15px;line-height:1.45;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-top:calc(20px + env(safe-area-inset-top,0px));padding-bottom:calc(60px + env(safe-area-inset-bottom,0px))}
+.page{max-width:1240px;margin:0 auto;display:flex;flex-direction:column;gap:28px}
+h1,h2,h3{margin:0;font-weight:600;text-wrap:balance}
+h1{font-size:28px;letter-spacing:-.01em}
+h2{font-size:19px}
+h3{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--texte-doux);font-weight:500}
+p{margin:0}
+.num{font-variant-numeric:tabular-nums}
+button{font:inherit}
+
+/* Connexion */
+.porte{min-height:70vh;display:grid;place-items:center}
+.porte form,.porte .carte-porte{width:100%;max-width:380px;background:var(--surface);border:1px solid var(--bordure);border-radius:18px;padding:24px;display:flex;flex-direction:column;gap:14px}
+.porte label{font-size:13px;color:var(--texte-clair)}
+.porte input{font:inherit;font-size:17px;background:var(--fond-doux);color:var(--texte);border:1px solid var(--bordure);border-radius:12px;padding:12px 14px;width:100%}
+.porte input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#code{letter-spacing:.4em;text-align:center;font-variant-numeric:tabular-nums}
+.btn{background:var(--accent);color:var(--fond);border:0;border-radius:12px;padding:12px 16px;font-weight:600;font-size:16px;cursor:pointer}
+.btn:disabled{opacity:.5;cursor:default}
+.btn:focus-visible,.lien:focus-visible{outline:2px solid var(--texte);outline-offset:2px}
+.lien{background:none;border:0;color:var(--texte-clair);text-decoration:underline;cursor:pointer;padding:0;font-size:14px;align-self:flex-start}
+.erreur{color:var(--rouge);font-size:14px}
+.aide-txt{color:var(--texte-doux);font-size:13.5px}
+.marque{display:flex;align-items:center;gap:10px}
+.rond{width:30px;height:30px;border-radius:50%;background:var(--accent);color:var(--fond);display:grid;place-items:center;font-weight:600}
+
+.badge-base{display:inline-block;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;background:var(--ambre-fond);color:var(--ambre);border:1px dashed var(--ambre)}
+
+header.tete{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.tete .sous{color:var(--texte-clair);margin-top:4px}
+.base{font-size:13px;color:var(--texte-doux);text-align:right;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.base b{color:var(--accent);font-weight:500}
+.actions{display:flex;gap:8px}
+.petit{font-size:13px;background:var(--fond-doux);color:var(--texte-clair);border:1px solid var(--bordure);border-radius:999px;padding:6px 12px;cursor:pointer}
+.petit:hover{border-color:var(--accent);color:var(--texte)}
+
+.legende{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--texte-clair)}
+.legende span{display:inline-flex;align-items:center;gap:8px}
+.pt{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.pt.ok{background:var(--accent)}
+.pt.verif{background:var(--cyan)}
+
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.kpis{grid-template-columns:1fr}}
+.kpi{background:var(--surface);border:1px solid var(--bordure);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.kpi .lab{font-size:13px;color:var(--texte-clair);display:flex;align-items:center;gap:7px}
+.kpi .val{font-size:24px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.1}
+.kpi .det{font-size:12.5px;color:var(--texte-doux)}
+.kpi .det b{color:var(--accent);font-weight:500}
+.mini{display:flex;flex-direction:column;gap:4px;margin-top:2px}
+.mini svg{width:100%;display:block}
+.mini .axe{display:flex;justify-content:space-between;gap:6px;font-size:11px;color:var(--texte-doux);font-variant-numeric:tabular-nums}
+.mini .axe span:nth-child(2){color:var(--texte-clair)}
+.cols-b{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;align-items:end;height:78px;border-bottom:1px solid var(--bordure)}
+.cols-b .col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;min-width:0}
+.cols-b .col span{font-size:10.5px;color:var(--texte-clair);white-space:nowrap;letter-spacing:-.02em}
+.cols-b .col i{display:block;width:100%;border-radius:3px 3px 0 0}
+.hbar{gap:6px}
+.hbar div{display:grid;grid-template-columns:72px 1fr 26px;align-items:center;gap:8px;font-size:12px;color:var(--texte-clair)}
+.hbar i{display:block;height:10px;border-radius:5px;min-width:3px}
+.hbar b{font-weight:500;text-align:right}
+.barre{display:flex;height:14px;border-radius:7px;overflow:hidden;gap:2px}
+.barre i{display:block;height:100%}
+.liste-os{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:13.5px}
+.liste-os li{display:flex;justify-content:space-between;gap:10px}
+.liste-os li span:first-child{display:flex;align-items:center;gap:8px;color:var(--texte-clair)}
+.note{font-size:12.5px;color:var(--texte-doux)}
+
+.outils{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.filtres{display:flex;gap:6px;flex-wrap:wrap}
+.filtres button{font-size:13px;background:var(--fond-doux);color:var(--texte-clair);border:1px solid var(--bordure);border-radius:999px;padding:6px 12px;cursor:pointer}
+.filtres button[aria-pressed="true"]{background:var(--accent);color:var(--fond);border-color:var(--accent);font-weight:500}
+.filtres button:focus-visible,.recherche:focus-visible,th button:focus-visible,tbody tr:focus-visible,.petit:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.recherche{font:inherit;font-size:14px;background:var(--fond-doux);color:var(--texte);border:1px solid var(--bordure);border-radius:10px;padding:8px 12px;min-width:0;width:240px;max-width:100%}
+
+.tab-wrap{overflow-x:auto;border:1px solid var(--bordure);border-radius:14px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:960px;font-size:14px}
+th{background:var(--fond-doux);text-align:left;font-weight:500;color:var(--texte-clair);font-size:12.5px;padding:0;white-space:nowrap}
+th button{all:unset;cursor:pointer;display:flex;align-items:center;gap:6px;padding:10px 12px;width:100%;box-sizing:border-box}
+th.d button{justify-content:flex-end}
+th .fl{opacity:.35;font-size:10px}
+th[aria-sort] .fl{opacity:1;color:var(--accent)}
+td{padding:10px 12px;border-top:1px solid var(--bordure);white-space:nowrap;vertical-align:middle}
+td.d{text-align:right;font-variant-numeric:tabular-nums}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:rgba(255,255,255,.025)}
+tbody tr.choisi{background:var(--accent-fond)}
+.qui{display:flex;align-items:center;gap:10px}
+.av{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:600;font-size:13px;color:#fff;flex:none}
+.qui .nm{font-weight:500}
+.qui .em{font-size:12px;color:var(--texte-doux)}
+.doux{color:var(--texte-doux)}
+.verif-txt{color:var(--cyan)}
+.tag{font-size:11px;padding:2px 7px;border-radius:999px;background:rgba(255,255,255,.06);color:var(--texte-clair);white-space:nowrap}
+.tag.rose{background:rgba(231,65,187,.15);color:var(--rose)}
+.tag.ambre{background:var(--ambre-fond);color:var(--ambre)}
+.palier b{font-weight:600;font-size:12.5px}
+.palier{display:inline-block;font-size:11.5px;font-weight:500;padding:2px 10px;border-radius:999px;white-space:nowrap;line-height:1.5}
+
+.voile{position:fixed;inset:0;z-index:20;background:rgba(5,8,7,.72);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);display:grid;place-items:center;
+  padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.pop{width:100%;max-width:1000px;max-height:100%;overflow:auto;background:var(--fond);border:1px solid var(--bordure);border-radius:18px;box-shadow:0 20px 60px rgba(0,0,0,.5);overscroll-behavior:contain}
+.pop-barre{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:10px;padding:12px 16px;background:var(--fond);border-bottom:1px solid var(--bordure)}
+.pop-barre .num{font-size:14px;color:var(--texte-clair);min-width:4em;text-align:center}
+.pop-barre .aide{font-size:12px;color:var(--texte-doux);flex:1}
+.nav{font-size:20px;line-height:1;width:38px;height:38px;border-radius:50%;border:1px solid var(--bordure);background:var(--fond-doux);color:var(--texte);cursor:pointer;display:grid;place-items:center;flex:none}
+.nav:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+.nav:disabled{opacity:.3;cursor:default}
+.nav:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.nav.fermer{font-size:15px}
+@media (max-width:560px){.pop-barre .aide{display:none}.pop-barre #fermer{margin-left:auto}}
+.fiche{background:var(--surface);padding:20px;display:flex;flex-direction:column;gap:20px}
+.fiche-tete{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.fiche-tete .av{width:52px;height:52px;font-size:20px}
+.fiche-tete .sous{color:var(--texte-clair);font-size:14px;overflow-wrap:anywhere}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px;align-items:start}
+.carte{background:var(--fond-doux);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+dl{margin:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;font-size:14px;align-items:baseline}
+dt{color:var(--texte-doux);display:flex;align-items:baseline;gap:7px;min-width:0;overflow-wrap:break-word}
+dt .pt{flex:none;transform:translateY(-1px);width:7px;height:7px}
+dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;min-width:0;white-space:nowrap}
+.ardoises{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.ardoises li{display:flex;align-items:center;gap:10px;font-size:14px}
+.ardoises .av{width:26px;height:26px;font-size:11px}
+.ardoises .info{flex:1;min-width:0}
+.ardoises .info small{display:block;color:var(--texte-doux);font-size:12px}
+.solde{font-variant-numeric:tabular-nums;font-weight:500;white-space:nowrap}
+.solde.pos{color:var(--accent)} .solde.neg{color:var(--rouge)} .solde.nul{color:var(--texte-doux)}
+.fil{display:flex;flex-direction:column;gap:6px;font-size:13.5px}
+.fil div{display:flex;justify-content:space-between;gap:12px}
+.fil div span:first-child{min-width:0;overflow-wrap:anywhere}
+.fil div span:last-child{color:var(--texte-doux);white-space:nowrap}
+.manque{border:1px dashed rgba(245,184,60,.55);border-radius:16px;padding:16px 20px;display:flex;flex-direction:column;gap:8px;background:var(--ambre-fond);color:var(--texte-clair);font-size:14px}
+.manque b{color:var(--ambre);font-weight:500}
+@media (max-width:600px){h1{font-size:23px}.base{text-align:left;align-items:flex-start}}
+@media (prefers-reduced-motion:no-preference){tbody tr{transition:background .15s}}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- Écran de connexion -->
+  <section class="porte" id="porte" hidden>
+    <form id="f-email" novalidate>
+      <div class="marque"><div class="rond">R</div><h1 style="font-size:22px">Roundo · Tableau</h1></div>
+      <span id="base-porte"></span>
+      <p class="aide-txt">Accès réservé. Connecte-toi avec l'adresse de ton compte Roundo : tu vas recevoir un code à 6 chiffres.</p>
+      <label for="email">Adresse e-mail</label>
+      <input id="email" type="email" autocomplete="email" inputmode="email" required>
+      <button class="btn" id="b-email" type="submit">Recevoir le code</button>
+      <p class="erreur" id="e-email" role="alert" hidden></p>
+    </form>
+    <form id="f-code" novalidate hidden>
+      <div class="marque"><div class="rond">R</div><h1 style="font-size:22px">Ton code</h1></div>
+      <p class="aide-txt" id="code-pour"></p>
+      <label for="code">Code à 6 chiffres</label>
+      <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
+      <button class="btn" id="b-code" type="submit">Ouvrir le tableau</button>
+      <p class="erreur" id="e-code" role="alert" hidden></p>
+      <button class="lien" type="button" id="autre-adresse">Changer d'adresse</button>
+    </form>
+  </section>
+
+  <!-- Compte connecté mais pas administrateur -->
+  <section class="porte" id="refuse" hidden>
+    <div class="carte-porte">
+      <div class="marque"><div class="rond">R</div><h1 style="font-size:22px">Accès réservé</h1></div>
+      <p class="aide-txt">Ce compte Roundo n'a pas accès au tableau.</p>
+      <button class="btn" type="button" data-deconnexion>Se déconnecter</button>
+    </div>
+  </section>
+
+  <section class="porte" id="chargement" hidden><p class="aide-txt">Chargement…</p></section>
+
+  <section class="porte" id="panne" hidden>
+    <div class="carte-porte">
+      <h1 style="font-size:22px">Impossible de charger le tableau</h1>
+      <p class="erreur" id="e-panne"></p>
+      <button class="btn" type="button" id="reessayer">Réessayer</button>
+      <button class="lien" type="button" data-deconnexion>Se déconnecter</button>
+    </div>
+  </section>
+
+  <!-- Le tableau -->
+  <div id="tableau" hidden style="display:flex;flex-direction:column;gap:28px">
+    <header class="tete">
+      <div>
+        <div class="marque"><div class="rond">R</div><h1>Roundo · Utilisateurs</h1></div>
+        <p class="sous">Qui utilise l'app, sur quel téléphone, et ce que chacun en fait.</p>
+      </div>
+      <div class="base">
+        <span id="base-info"></span>
+        <div class="actions"><button class="petit" type="button" id="rafraichir">Actualiser</button><button class="petit" type="button" data-deconnexion>Se déconnecter</button></div>
+      </div>
+    </header>
+
+    <div class="legende" aria-label="Légende">
+      <span><i class="pt ok"></i>Connu pour tous les comptes</span>
+      <span><i class="pt verif"></i>Connu seulement si la personne a accepté les notifications</span>
+    </div>
+
+    <section style="display:flex;flex-direction:column;gap:12px">
+      <h2>En bref</h2>
+      <div class="kpis" id="kpis"></div>
+    </section>
+
+    <section style="display:flex;flex-direction:column;gap:12px">
+      <div class="outils">
+        <h2>Les comptes</h2>
+        <div class="filtres" role="group" aria-label="Filtrer">
+          <button type="button" data-f="tous" aria-pressed="true">Tous</button>
+          <button type="button" data-f="ios" aria-pressed="false">iPhone</button>
+          <button type="button" data-f="android" aria-pressed="false">Android</button>
+          <button type="button" data-f="inconnu" aria-pressed="false">Téléphone inconnu</button>
+          <button type="button" data-f="dort" aria-pressed="false">Aucune addition depuis + de 21 j</button>
+        </div>
+        <input class="recherche" id="recherche" type="search" placeholder="Chercher un prénom, une adresse…" aria-label="Chercher">
+      </div>
+      <div class="tab-wrap">
+        <table>
+          <thead><tr id="entetes"></tr></thead>
+          <tbody id="lignes"></tbody>
+        </table>
+      </div>
+      <p class="note">« Dernière connexion » = le dernier jour où le téléphone de la personne s'est signalé en ouvrant l'app. On ne la connaît que pour ceux qui ont accepté les notifications. Clique sur une ligne pour ouvrir la fiche du compte, puis passe d'un compte à l'autre avec les flèches.</p>
+    </section>
+
+    <section class="manque">
+      <p><b>Pas encore collecté :</b> le modèle du téléphone, la version d'iOS ou d'Android et la version de Roundo. Ils arriveront avec un prochain build de l'app.</p>
+    </section>
+  </div>
+
+  <div class="voile" id="voile" hidden>
+    <div class="pop" role="dialog" aria-modal="true" aria-label="Fiche du compte">
+      <div class="pop-barre">
+        <button type="button" class="nav" id="prec" aria-label="Compte précédent">‹</button>
+        <span id="pos" class="num"></span>
+        <button type="button" class="nav" id="suiv" aria-label="Compte suivant">›</button>
+        <span class="aide">flèches du clavier ou glisser du doigt</span>
+        <button type="button" class="nav fermer" id="fermer" aria-label="Fermer">✕</button>
+      </div>
+      <section class="fiche" id="fiche"></section>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+(function(){
+// ---------- Les deux bases. Les clés « publishable » sont publiques par nature
+// (elles sont déjà dans l'app) : la sécurité est dans tableau_de_bord(). ----------
+const BASES = {
+  prod: {nom:'Roundo (prod)', url:'https://joedxunxnrovbdnhdrwf.supabase.co', cle:'sb_publishable_jP7Pt94KJ1q_fW2_iBlqOQ_XMDEwizZ'},
+  dev:  {nom:'Roundo dev',    url:'https://nonoxmwquouvmqqhzoms.supabase.co', cle:'sb_publishable_iYEZW2JJEl01Zeuj2ckQCw_dJyQ2g-H'},
+};
+const ici = new URLSearchParams(location.search).get('base') === 'dev' ? 'dev' : 'prod';
+const B = BASES[ici];
+const sb = window.supabase.createClient(B.url, B.cle, {auth:{persistSession:true, autoRefreshToken:true, storageKey:'roundo-tableau-'+ici}});
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+if (ici === 'dev') { $('base-porte').innerHTML = '<span class="badge-base">Base de test : Roundo dev</span>'; }
+
+const ECRANS = ['porte','refuse','chargement','panne','tableau'];
+const montrer = id => ECRANS.forEach(e => $(e).hidden = e !== id);
+
+// ---------- Connexion par code ----------
+let adresse = '';
+$('f-email').addEventListener('submit', async e => {
+  e.preventDefault(); $('e-email').hidden = true;
+  adresse = $('email').value.trim().toLowerCase();
+  if (!/^\S+@\S+\.\S+$/.test(adresse)) { $('e-email').textContent = "Cette adresse ne semble pas valide."; $('e-email').hidden = false; return; }
+  $('b-email').disabled = true;
+  // shouldCreateUser:false : la page ne crée jamais de compte.
+  const { error } = await sb.auth.signInWithOtp({ email: adresse, options: { shouldCreateUser: false } });
+  $('b-email').disabled = false;
+  if (error) {
+    $('e-email').textContent = /signups? not allowed|not found/i.test(error.message) ? "Aucun compte Roundo n'utilise cette adresse." : error.message;
+    $('e-email').hidden = false; return;
+  }
+  $('code-pour').textContent = `Code envoyé à ${adresse}. Il arrive en général en moins d'une minute.`;
+  $('f-email').hidden = true; $('f-code').hidden = false; $('code').value = ''; $('code').focus();
+});
+$('f-code').addEventListener('submit', async e => {
+  e.preventDefault(); $('e-code').hidden = true;
+  const code = $('code').value.replace(/\D/g,'');
+  if (code.length !== 6) { $('e-code').textContent = "Le code a 6 chiffres."; $('e-code').hidden = false; return; }
+  $('b-code').disabled = true;
+  const { error } = await sb.auth.verifyOtp({ email: adresse, token: code, type: 'email' });
+  $('b-code').disabled = false;
+  if (error) { $('e-code').textContent = "Code incorrect ou expiré. Vérifie-le, ou redemande un code."; $('e-code').hidden = false; return; }
+  charger();
+});
+$('autre-adresse').addEventListener('click', () => { $('f-code').hidden = true; $('f-email').hidden = false; $('email').focus(); });
+document.querySelectorAll('[data-deconnexion]').forEach(b => b.addEventListener('click', async () => { await sb.auth.signOut(); $('f-code').hidden = true; $('f-email').hidden = false; montrer('porte'); }));
+$('reessayer').addEventListener('click', () => charger());
+$('rafraichir').addEventListener('click', () => charger());
+
+async function charger(){
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { montrer('porte'); return; }
+  if ($('tableau').hidden) montrer('chargement');
+  const { data, error } = await sb.rpc('tableau_de_bord');
+  if (error) {
+    if (/acces_refuse/.test(error.message) || error.code === '42501') { montrer('refuse'); return; }
+    if (/JWT|session|token/i.test(error.message)) { await sb.auth.signOut(); montrer('porte'); return; }
+    $('e-panne').textContent = error.message; montrer('panne'); return;
+  }
+  dessiner(data);
+  montrer('tableau');
+}
+
+// ---------- Outils de dates et de montants ----------
+const J = 864e5;
+const mois = ['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
+const D = s => s ? new Date(s) : null;
+const fDate = x => x ? `${x.getDate()} ${mois[x.getMonth()]}` : '—';
+const fDateLong = x => x ? `${x.getDate()} ${mois[x.getMonth()]} ${x.getFullYear()}` : '—';
+const fHeure = x => x ? `${fDateLong(x)} à ${x.getHours()} h ${String(x.getMinutes()).padStart(2,'0')}` : '—';
+const ilya = (x, auj) => { if(!x) return '—'; const n = Math.floor((auj - x)/J); return n<=0?"aujourd'hui":n===1?'hier':`il y a ${n} j`; };
+const eur = c => (c/100).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2}) + ' €';
+const eurRond = c => Math.round(c/100).toLocaleString('fr-FR') + ' €';
+const lundi = x => { const d = new Date(x); d.setHours(0,0,0,0); const j = (d.getDay()+6)%7; d.setDate(d.getDate()-j); return d; };
+const TEINTES = ['#179ecf','#518fec','#5b51ec','#9e51ec','#e651ec','#ec51b3','#ec5184','#e17619','#ae8f13','#809c11'];
+const teinte = (t, nom) => (t && /^#[0-9a-f]{6}$/i.test(t)) ? t : TEINTES[[...String(nom||'?')].reduce((s,c)=>s+c.charCodeAt(0),0) % TEINTES.length];
+const PALIERS = [
+  [0,'Pierre',['#2a3230','#2a3230'],'#d6dbd9'], [10,'Bronze',['#c98a52','#8a5a30'],'#131816'],
+  [25,'Argent',['#eef2f3','#9aa3a5'],'#131816'], [50,'Or',['#f6d873','#c9962a'],'#2a1d00'],
+  [100,'Platine',['#f4fbff','#9db4c4'],'#102030'], [175,'Émeraude',['#5ff0bd','#13916a'],'#131816'],
+  [250,'Rubis',['#ff6f93','#c0153f'],'#131816'], [365,'Diamant',['#b9fff0','#d7c8ff','#ffc8ec'],'#131816'],
+];
+const palierDe = s => { let p = PALIERS[0]; for (const x of PALIERS) if (s >= x[0]) p = x; return p; };
+const pastille = (p, s) => `<span class="palier" style="background:linear-gradient(135deg,${p[2].join(',')});color:${p[3]}">${s!=null?`<b class="num">${s}</b> · `:''}${p[1]}</span>`;
+
+let U = [], AUJ = new Date(), semaines = [];
+let tri = {k:'vu', sens:-1}, filtre = 'tous', q = '', choisi = null, ordre = [];
+
+function dessiner(data){
+  AUJ = new Date(data.genere_le);
+  $('base-info').innerHTML = `Lu dans <b>${B.nom}</b>, lecture seule<br>Mis à jour le ${fHeure(AUJ)}`;
+  if (ici === 'dev') $('base-info').innerHTML += ' <span class="badge-base">TEST</span>';
+
+  U = (data.comptes || []).map(c => {
+    const nom = [c.prenom, c.nom].filter(Boolean).join(' ') || (c.email || 'Sans nom');
+    const u = { ...c, nomComplet: nom, initiale: (c.prenom || c.email || '?')[0].toUpperCase(),
+      couleur: teinte(c.teinte, nom), inscrit: D(c.inscrit_le), vu: D(c.vu_le), connexion: D(c.connexion_le),
+      derniere: D(c.derniere_addition), palier: palierDe(c.score || 0) };
+    u.dort = !u.derniere || (AUJ - u.derniere)/J > 21;
+    return u;
+  });
+  const adds = (data.additions || []).map(([d, c, annulee, compte]) => ({ d: new Date(d), c, annulee, compte }));
+  const liens = data.liens || [];
+
+  // Les semaines : depuis la première inscription, 16 au plus.
+  const premier = U.reduce((m,u) => u.inscrit && u.inscrit < m ? u.inscrit : m, AUJ);
+  let debut = lundi(premier); const fin = lundi(AUJ);
+  const nb = Math.min(16, Math.round((fin - debut)/(7*J)) + 1);
+  semaines = Array.from({length:nb}, (_,i) => new Date(fin.getTime() - (nb-1-i)*7*J));
+  const dansSem = (x, s) => x >= s && x < new Date(s.getTime()+7*J);
+
+  // ---------- Chiffres clés ----------
+  const vivants = U.filter(u => !u.anonyme);
+  const totAdd = adds.length;
+  const montant = adds.filter(a => !a.annulee).reduce((s,a) => s + a.c, 0);
+  const cetteSem = adds.filter(a => dansSem(a.d, fin)).length;
+  const actifs7 = new Set(adds.filter(a => (AUJ - a.d)/J <= 7).map(a => a.compte)).size;
+  const paires = new Set(liens.map(([a,b]) => [a,b].sort().join('|')));
+  const nouveaux = U.filter(u => u.inscrit && (AUJ - u.inscrit)/J <= 30).length;
+  const nAnon = U.length - vivants.length;
+  const nIos = U.filter(u => u.plateforme === 'ios').length, nAnd = U.filter(u => u.plateforme === 'android').length, nInc = U.length - nIos - nAnd;
+
+  const seriesComptes = semaines.map(s => { const f = new Date(s.getTime()+7*J); return U.filter(u => u.inscrit < f).length; });
+  const seriesActifs = semaines.map(s => new Set(adds.filter(a => dansSem(a.d, s)).map(a => a.compte)).size);
+  const seriesAdds = semaines.map(s => adds.filter(a => dansSem(a.d, s)).length);
+  const seriesMontant = semaines.map(s => Math.round(adds.filter(a => !a.annulee && dansSem(a.d, s)).reduce((n,a) => n + a.c, 0)/100));
+
+  const T = [['0 ami',u=>u.amis_relies===0],['1 ami',u=>u.amis_relies===1],['2 ou 3',u=>u.amis_relies>=2&&u.amis_relies<=3],['4 ou plus',u=>u.amis_relies>=4]];
+  const nAmis = T.map(([,f]) => U.filter(f).length), maxAmis = Math.max(...nAmis, 1);
+  const parts = [['iPhone',nIos,'#2acb96'],['Android',nAnd,'#7fffec'],['Inconnu',nInc,'#3a4441']];
+  const tot = Math.max(U.length, 1);
+
+  const kpis = [
+    {lab:'Comptes', pt:'ok', val:U.length, g:ligne(seriesComptes,'#2acb96'),
+      det:`<b>+${nouveaux}</b> sur 30 jours${data.comptes_effaces ? ` · ${data.comptes_effaces} effacé${data.comptes_effaces>1?'s':''}` : ''}${nAnon ? ` · dont ${nAnon} anonyme${nAnon>1?'s':''}` : ''}`},
+    {lab:'Actifs cette semaine', pt:'ok', val:actifs7, g:barres(seriesActifs,'#2acb96'), det:'au-dessus de chaque barre : les comptes qui ont noté une addition cette semaine-là'},
+    {lab:'Additions notées au total', pt:'ok', val:totAdd.toLocaleString('fr-FR'), g:barres(seriesAdds,'#7fffec'), det:`au-dessus de chaque barre : les additions créées cette semaine-là · <b>+${cetteSem}</b> cette semaine`},
+    {lab:'Montant partagé au total', pt:'ok', val:eurRond(montant), g:barres(seriesMontant,'#7fffec'), det:`au-dessus de chaque barre : les euros notés cette semaine-là · ${totAdd ? eurRond(montant/totAdd) : '0 €'} par addition en moyenne`},
+    {lab:'Liens entre amis', pt:'ok', val:paires.size,
+      g:`<div class="mini hbar">${T.map(([l],i)=>`<div><span>${l}</span><i style="width:${nAmis[i]/maxAmis*100}%;background:${i===0?'#3a4441':'#2acb96'}"></i><b class="num">${nAmis[i]}</b></div>`).join('')}</div>`,
+      det:'combien d\'amis reliés chaque compte a'},
+    {lab:'Téléphones', pt:'verif', val:`${nIos} · ${nAnd}`,
+      g:`<div class="mini"><div class="barre">${parts.map(p=>`<i style="width:${p[1]/tot*100}%;background:${p[2]}"></i>`).join('')}</div><ul class="liste-os">${parts.map(p=>`<li><span><i class="pt" style="background:${p[2]}"></i>${p[0]}</span><span class="num">${p[1]} · ${Math.round(p[1]/tot*100)} %</span></li>`).join('')}</ul></div>`,
+      det:'iPhone · Android. Inconnu = notifications refusées'},
+  ];
+  $('kpis').innerHTML = kpis.map(k => `<div class="kpi"><div class="lab"><i class="pt ${k.pt}"></i>${k.lab}</div><div class="val">${k.val}</div>${k.g}<div class="det">${k.det}</div></div>`).join('');
+
+  entetes(); lignes();
+  if (!$('voile').hidden && choisi) { if (U.some(u => u.id === choisi)) montrerFiche(0); else fermer(); }
+}
+
+function axe(){ return `<div class="axe"><span>${fDate(semaines[0])}</span><span>une barre = une semaine</span><span>cette sem.</span></div>`; }
+function barres(vals, c){
+  const max = Math.max(...vals, 1), n = vals.length;
+  return `<div class="mini"><div class="cols-b">${vals.map((v,i)=>`<div class="col"><span class="num">${v.toLocaleString('fr-FR')}</span><i style="height:${Math.max(v/max*56,2)}px;background:${c};opacity:${i===n-1?0.45:0.9}"></i></div>`).join('')}</div>${axe()}</div>`;
+}
+function ligne(vals, c){
+  const W=240,H=70,p=4, max=Math.max(...vals,1), n=Math.max(vals.length,2);
+  const x=i=>p+i*(W-2*p)/(n-1), y=v=>H-p-(H-2*p)*v/max;
+  const pts=vals.map((v,i)=>`${x(i)},${y(v)}`).join(' ');
+  return `<div class="mini"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="height:70px" aria-hidden="true"><line x1="0" x2="${W}" y1="${H-p}" y2="${H-p}" stroke="#2c3532"/><polygon points="${p},${H-p} ${pts} ${x(vals.length-1)},${H-p}" fill="${c}" opacity=".12"/><polyline points="${pts}" fill="none" stroke="${c}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg><div class="axe"><span>${fDate(semaines[0])}</span><span>${vals[0]} → ${vals[vals.length-1]}</span><span>cette sem.</span></div></div>`;
+}
+
+// ---------- Tableau ----------
+const av = u => `<span class="av" style="background:${u.couleur}">${esc(u.initiale)}</span>`;
+const COLS = [
+  {k:'nom', t:'Utilisateur', pt:'ok', v:u=>u.nomComplet.toLowerCase()},
+  {k:'vu', t:'Dernière connexion', pt:'verif', v:u=>u.vu||new Date(0)},
+  {k:'inscrit', t:'Inscrit le', pt:'ok', v:u=>u.inscrit||new Date(0)},
+  {k:'os', t:'Téléphone', pt:'verif', v:u=>u.plateforme||'zz'},
+  {k:'additions', t:'Additions créées', pt:'ok', v:u=>u.additions, d:1},
+  {k:'score', t:'Roundo score · palier', pt:'ok', v:u=>u.score},
+  {k:'derniere', t:'Dernière addition', pt:'ok', v:u=>u.derniere||new Date(0)},
+  {k:'amis', t:'Amis reliés', pt:'ok', v:u=>u.amis_relies, d:1},
+];
+function cellule(c,u){
+  switch(c.k){
+    case 'nom': return `<div class="qui">${av(u)}<div><div class="nm">${esc(u.nomComplet)} ${u.anonyme?'<span class="tag ambre">anonyme</span>':''}</div><div class="em">${esc(u.email||'sans adresse')}</div></div></div>`;
+    case 'vu': return u.vu ? `<span class="verif-txt">${fDateLong(u.vu)}</span>` : '<span class="doux">inconnue</span>';
+    case 'inscrit': return fDateLong(u.inscrit);
+    case 'os': return u.plateforme==='ios' ? 'iPhone' : u.plateforme==='android' ? 'Android' : '<span class="doux">inconnu</span>';
+    case 'additions': return u.additions;
+    case 'score': return pastille(u.palier, u.score);
+    case 'derniere': return u.derniere ? `${fDate(u.derniere)} <span class="doux">· ${ilya(u.derniere, AUJ)}</span>` : '<span class="doux">aucune</span>';
+    case 'amis': return u.amis_relies;
+  }
+}
+function entetes(){
+  $('entetes').innerHTML = COLS.map(c => { const a = tri.k===c.k;
+    return `<th class="${c.d?'d':''}" ${a?`aria-sort="${tri.sens>0?'ascending':'descending'}"`:''}><button type="button" data-k="${c.k}"><i class="pt ${c.pt}" style="width:7px;height:7px"></i>${c.t}<span class="fl">${a?(tri.sens>0?'▲':'▼'):'▼'}</span></button></th>`; }).join('');
+}
+function lignes(){
+  const col = COLS.find(c => c.k === tri.k);
+  const l = U.filter(u => {
+    if (filtre==='ios' && u.plateforme!=='ios') return false;
+    if (filtre==='android' && u.plateforme!=='android') return false;
+    if (filtre==='inconnu' && u.plateforme) return false;
+    if (filtre==='dort' && !u.dort) return false;
+    if (q && !(u.nomComplet+' '+(u.email||'')).toLowerCase().includes(q)) return false;
+    return true;
+  }).sort((a,b) => { const x=col.v(a), y=col.v(b); return (x>y?1:x<y?-1:0)*tri.sens; });
+  ordre = l.map(u => u.id);
+  $('lignes').innerHTML = l.length ? l.map(u => `<tr tabindex="0" data-id="${u.id}" class="${u.id===choisi?'choisi':''}">${COLS.map(c=>`<td class="${c.d?'d':''}">${cellule(c,u)}</td>`).join('')}</tr>`).join('')
+    : `<tr><td colspan="${COLS.length}" class="doux" style="text-align:center;padding:24px">Aucun compte ne correspond.</td></tr>`;
+}
+$('entetes').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; const k = b.dataset.k; tri = {k, sens: tri.k===k ? -tri.sens : (k==='nom'||k==='os'?1:-1)}; entetes(); lignes(); });
+document.querySelector('.filtres').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; filtre = b.dataset.f; document.querySelectorAll('.filtres button').forEach(x => x.setAttribute('aria-pressed', x===b)); lignes(); });
+$('recherche').addEventListener('input', e => { q = e.target.value.trim().toLowerCase(); lignes(); });
+
+// ---------- Fiche en pop-in ----------
+function fiche(){
+  const u = U.find(x => x.id === choisi); if (!u) return;
+  const i = PALIERS.indexOf(u.palier);
+  const dl = rows => `<dl>${rows.map(([pt,a,b])=>`<dt><i class="pt ${pt}"></i>${a}</dt><dd>${b}</dd>`).join('')}</dl>`;
+  const ard = u.ardoises || [];
+  $('fiche').innerHTML = `
+    <div class="fiche-tete">${av(u)}<div style="min-width:0"><h2>${esc(u.nomComplet)}</h2><p class="sous">${esc(u.email||'sans adresse')} · inscrit le ${fDateLong(u.inscrit)} · dernière connexion : ${u.vu?fDateLong(u.vu):'inconnue'}</p></div></div>
+    <div class="cols">
+      <div class="carte"><h3>Le compte</h3>${dl([
+        ['ok','Inscription',fDateLong(u.inscrit)],
+        ['ok','Dernier code de connexion',fDateLong(u.connexion)],
+        ['ok','Photo de profil',u.photo?'oui':'non'],
+        ['ok','Roundo score',pastille(u.palier,u.score)],
+        ['ok','Prochain palier', i<PALIERS.length-1 ? `${PALIERS[i+1][1]} dans ${PALIERS[i+1][0]-u.score}` : 'aucun, c\'est le dernier'],
+        ['ok','Badge couple',u.couple?'<span class="tag rose">oui</span>':'non'],
+        ['ok','Type de compte',u.anonyme?'<span class="tag ambre">anonyme</span>':'permanent'],
+      ])}</div>
+      <div class="carte"><h3>Le téléphone</h3>${u.plateforme ? dl([
+        ['verif','Système',u.plateforme==='ios'?'iPhone (iOS)':'Android'],
+        ['verif','Langue',u.langue==='en'?'anglais':'français'],
+        ['verif','Notifications','acceptées'],
+        ['verif','Dernière ouverture',fDateLong(u.vu)],
+        ['verif','Appareils enregistrés',u.appareils],
+      ]) : '<p class="note">Notifications refusées : aucun téléphone n\'est enregistré pour ce compte, donc ni le système ni la langue ne sont connus.</p>'}
+      <p class="note">Modèle, version du système et version de Roundo : pas encore collectés.</p></div>
+      <div class="carte"><h3>Ce qu'il fait dans l'app</h3>${dl([
+        ['ok','Additions créées',u.additions],
+        ['ok','Quotidien / sorties',`${u.quotidien} / ${u.additions-u.quotidien}`],
+        ['ok','Additions annulées',u.annulees],
+        ['ok','Montant total noté',eur(u.montant_cents)],
+        ['ok','Remboursements notés',u.remboursements],
+        ['ok','Contestations',u.contestations],
+        ['ok','Demandes d\'ami (envoyées / reçues)',`${u.demandes_envoyees} / ${u.demandes_recues}`],
+        ['ok','Notifications reçues',u.notifications],
+      ])}</div>
+    </div>
+    <div class="cols">
+      <div class="carte"><h3>Ses ardoises (${ard.length})</h3>${ard.length ? `<ul class="ardoises">${ard.map(a => { const n=[a.prenom,a.nom].filter(Boolean).join(' ')||'?'; return `<li><span class="av" style="background:${a.relie?teinte(a.teinte,n):'#3a4441'}">${esc(n[0].toUpperCase())}</span><span class="info">${esc(n)} ${a.couple?'<span class="tag rose">couple</span>':''}<small>${a.relie?`relié${a.relie_le?` depuis le ${fDate(D(a.relie_le))}`:''}`:a.efface?'compte effacé':'pas relié'} · mode ${a.mode==='immediat'?'immédiat':'ardoise'}</small></span><span class="solde ${a.solde_cents>0?'pos':a.solde_cents<0?'neg':'nul'}">${a.solde_cents>0?'+':''}${eur(a.solde_cents)}</span></li>`; }).join('')}</ul><p class="note">Solde vu depuis ${esc(u.prenom||'ce compte')} : en vert, on lui doit ; en rouge, il ou elle doit.</p>` : '<p class="note">Aucune ardoise pour l\'instant.</p>'}</div>
+      <div class="carte"><h3>Dernières additions</h3>${(u.dernieres||[]).length ? `<div class="fil">${u.dernieres.map(e=>`<div><span>${esc(e.titre)} ${e.annulee?'<span class="tag">annulée</span>':''}</span><span>${eur(e.total_cents)} · ${fDate(D(e.cree_le))}</span></div>`).join('')}</div>` : '<p class="note">Aucune addition notée depuis l\'inscription.</p>'}</div>
+    </div>`;
+}
+const voile = $('voile');
+function montrerFiche(sens){
+  fiche();
+  const pos = ordre.indexOf(choisi);
+  $('pos').textContent = pos >= 0 ? `${pos+1} / ${ordre.length}` : '';
+  $('prec').disabled = pos <= 0; $('suiv').disabled = pos < 0 || pos >= ordre.length-1;
+  document.querySelectorAll('#lignes tr').forEach(tr => tr.classList.toggle('choisi', tr.dataset.id === choisi));
+  if (sens && !matchMedia('(prefers-reduced-motion: reduce)').matches) $('fiche').animate([{transform:`translateX(${sens*40}px)`,opacity:0},{transform:'none',opacity:1}],{duration:220,easing:'ease-out'});
+  document.querySelector('.pop').scrollTop = 0;
+}
+function aller(sens){ const n = ordre.indexOf(choisi) + sens; if (n < 0 || n >= ordre.length) return; choisi = ordre[n]; montrerFiche(sens); }
+function ouvrir(tr){ if (!tr || !tr.dataset.id) return; choisi = tr.dataset.id; voile.hidden = false; document.body.style.overflow = 'hidden'; montrerFiche(0); $('fermer').focus(); }
+function fermer(){ voile.hidden = true; document.body.style.overflow = ''; const tr = document.querySelector(`#lignes tr[data-id="${choisi}"]`); if (tr) tr.focus(); }
+$('lignes').addEventListener('click', e => ouvrir(e.target.closest('tr')));
+$('lignes').addEventListener('keydown', e => { if (e.key==='Enter'||e.key===' ') { e.preventDefault(); ouvrir(e.target.closest('tr')); } });
+$('prec').addEventListener('click', () => aller(-1));
+$('suiv').addEventListener('click', () => aller(1));
+$('fermer').addEventListener('click', fermer);
+voile.addEventListener('click', e => { if (e.target === voile) fermer(); });
+document.addEventListener('keydown', e => { if (voile.hidden) return; if (e.key==='Escape') fermer(); if (e.key==='ArrowRight') aller(1); if (e.key==='ArrowLeft') aller(-1); });
+let x0 = null, y0 = null; const pop = document.querySelector('.pop');
+pop.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, {passive:true});
+pop.addEventListener('touchend', e => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)*1.5) aller(dx < 0 ? 1 : -1); x0 = null; }, {passive:true});
+
+charger();
+})();
+</script>
+</body>
+</html>
