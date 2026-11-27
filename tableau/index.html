@@ -226,7 +226,7 @@ dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;min-width:0;white
 
     <div class="legende" aria-label="Légende">
       <span><i class="pt ok"></i>Connu pour tous les comptes</span>
-      <span><i class="pt verif"></i>Connu seulement si la personne a accepté les notifications</span>
+      <span><i class="pt verif"></i>Connu seulement si la personne a accepté les notifications (le téléphone peut aussi être déduit de la connexion)</span>
     </div>
 
     <section style="display:flex;flex-direction:column;gap:12px">
@@ -412,7 +412,7 @@ function dessiner(data){
   const paires = new Set(liens.map(([a,b]) => [a,b].sort().join('|')));
   const nouveaux = U.filter(u => u.inscrit && (AUJ - u.inscrit)/J <= 30).length;
   const nAnon = U.length - vivants.length;
-  const nIos = U.filter(u => u.plateforme === 'ios').length, nAnd = U.filter(u => u.plateforme === 'android').length, nInc = U.length - nIos - nAnd;
+  const nIos = U.filter(u => u.plateforme === 'ios').length, nAnd = U.filter(u => u.plateforme === 'android').length, nInc = U.length - nIos - nAnd, nDed = U.filter(u => u.plateforme_deduite).length;
 
   const seriesComptes = semaines.map(s => { const f = new Date(s.getTime()+7*J); return U.filter(u => u.inscrit < f).length; });
   const seriesActifs = semaines.map(s => new Set(adds.filter(a => dansSem(a.d, s)).map(a => a.compte)).size);
@@ -435,7 +435,7 @@ function dessiner(data){
       det:'combien d\'amis reliés chaque compte a'},
     {lab:'Téléphones', pt:'verif', val:`${nIos} · ${nAnd}`,
       g:`<div class="mini"><div class="barre">${parts.map(p=>`<i style="width:${p[1]/tot*100}%;background:${p[2]}"></i>`).join('')}</div><ul class="liste-os">${parts.map(p=>`<li><span><i class="pt" style="background:${p[2]}"></i>${p[0]}</span><span class="num">${p[1]} · ${Math.round(p[1]/tot*100)} %</span></li>`).join('')}</ul></div>`,
-      det:'iPhone · Android. Inconnu = notifications refusées'},
+      det:`iPhone · Android${nDed ? `, dont ${nDed} déduit${nDed>1?'s':''} de la connexion` : ''}. Inconnu = ni notifications ni connexion depuis l'app`},
   ];
   $('kpis').innerHTML = kpis.map(k => `<div class="kpi"><div class="lab"><i class="pt ${k.pt}"></i>${k.lab}</div><div class="val">${k.val}</div>${k.g}<div class="det">${k.det}</div></div>`).join('');
 
@@ -472,7 +472,7 @@ function cellule(c,u){
     case 'nom': return `<div class="qui">${av(u)}<div><div class="nm">${esc(u.nomComplet)} ${u.anonyme?'<span class="tag ambre">anonyme</span>':''}</div><div class="em">${esc(u.email||'sans adresse')}</div></div></div>`;
     case 'vu': return u.vu ? `<span class="verif-txt">${fDateLong(u.vu)}</span>` : '<span class="doux">inconnue</span>';
     case 'inscrit': return fDateLong(u.inscrit);
-    case 'os': return u.plateforme==='ios' ? 'iPhone' : u.plateforme==='android' ? 'Android' : '<span class="doux">inconnu</span>';
+    case 'os': return u.plateforme ? `${u.plateforme==='ios' ? 'iPhone' : 'Android'}${u.plateforme_deduite ? ' <span class="doux">déduit</span>' : ''}` : '<span class="doux">inconnu</span>';
     case 'additions': return u.additions;
     case 'score': return pastille(u.palier, u.score);
     case 'derniere': return u.derniere ? `${fDate(u.derniere)} <span class="doux">· ${ilya(u.derniere, AUJ)}</span>` : '<span class="doux">aucune</span>';
@@ -519,7 +519,9 @@ function fiche(){
         ['ok','Badge couple',u.couple?'<span class="tag rose">oui</span>':'non'],
         ['ok','Type de compte',u.anonyme?'<span class="tag ambre">anonyme</span>':'permanent'],
       ])}</div>
-      <div class="carte"><h3>Le téléphone</h3>${u.plateforme ? dl([
+      <div class="carte"><h3>Le téléphone</h3>${u.plateforme_deduite ? dl([
+        ['verif','Système',`${u.plateforme==='ios'?'iPhone (iOS)':'Android'} <span class="doux">· déduit de la connexion</span>`],
+      ]) + '<p class="note">Notifications refusées : le système est déduit de la dernière connexion depuis l\'app ; la langue et la dernière ouverture ne sont pas connues.</p>' : u.plateforme ? dl([
         ['verif','Système',u.plateforme==='ios'?'iPhone (iOS)':'Android'],
         ['verif','Langue',u.langue==='en'?'anglais':'français'],
         ['verif','Notifications','acceptées'],
