@@ -105,6 +105,7 @@ header.tete{display:flex;justify-content:space-between;align-items:flex-end;gap:
 
 .tab-wrap{overflow-x:auto;border:1px solid var(--bordure);border-radius:14px;background:var(--surface)}
 table{border-collapse:collapse;width:100%;min-width:960px;font-size:14px}
+table.etroite{min-width:720px}
 th{background:var(--fond-doux);text-align:left;font-weight:500;color:var(--texte-clair);font-size:12.5px;padding:0;white-space:nowrap}
 th button{all:unset;cursor:pointer;display:flex;align-items:center;gap:6px;padding:10px 12px;width:100%;box-sizing:border-box}
 th.d button{justify-content:flex-end}
@@ -232,6 +233,16 @@ dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;min-width:0;white
     <section style="display:flex;flex-direction:column;gap:12px">
       <h2>En bref</h2>
       <div class="kpis" id="kpis"></div>
+    </section>
+
+    <section style="display:flex;flex-direction:column;gap:12px">
+      <h2 id="titre-recents">Inscrits ces 7 derniers jours</h2>
+      <div class="tab-wrap">
+        <table class="etroite">
+          <thead><tr><th><span style="display:block;padding:10px 12px">Utilisateur</span></th><th><span style="display:block;padding:10px 12px">Adresse e-mail</span></th><th><span style="display:block;padding:10px 12px">Inscrit le</span></th><th><span style="display:block;padding:10px 12px">Téléphone</span></th><th class="d"><span style="display:block;padding:10px 12px;text-align:right">Additions</span></th><th class="d"><span style="display:block;padding:10px 12px;text-align:right">Amis reliés</span></th></tr></thead>
+          <tbody id="recents"></tbody>
+        </table>
+      </div>
     </section>
 
     <section style="display:flex;flex-direction:column;gap:12px">
@@ -378,7 +389,7 @@ const palierDe = s => { let p = PALIERS[0]; for (const x of PALIERS) if (s >= x[
 const pastille = (p, s) => `<span class="palier" style="background:linear-gradient(135deg,${p[2].join(',')});color:${p[3]}">${s!=null?`<b class="num">${s}</b> · `:''}${p[1]}</span>`;
 
 let U = [], AUJ = new Date(), semaines = [];
-let tri = {k:'vu', sens:-1}, filtre = 'tous', q = '', choisi = null, ordre = [];
+let tri = {k:'vu', sens:-1}, filtre = 'tous', q = '', choisi = null, ordre = [], ordreListe = [], ordreRecents = [];
 
 function dessiner(data){
   AUJ = new Date(data.genere_le);
@@ -439,7 +450,7 @@ function dessiner(data){
   ];
   $('kpis').innerHTML = kpis.map(k => `<div class="kpi"><div class="lab"><i class="pt ${k.pt}"></i>${k.lab}</div><div class="val">${k.val}</div>${k.g}<div class="det">${k.det}</div></div>`).join('');
 
-  entetes(); lignes();
+  entetes(); lignes(); recents();
   if (!$('voile').hidden && choisi) { if (U.some(u => u.id === choisi)) montrerFiche(0); else fermer(); }
 }
 
@@ -493,9 +504,25 @@ function lignes(){
     if (q && !(u.nomComplet+' '+(u.email||'')).toLowerCase().includes(q)) return false;
     return true;
   }).sort((a,b) => { const x=col.v(a), y=col.v(b); return (x>y?1:x<y?-1:0)*tri.sens; });
-  ordre = l.map(u => u.id);
+  ordreListe = l.map(u => u.id);
+  if ($('voile').hidden) ordre = ordreListe;
   $('lignes').innerHTML = l.length ? l.map(u => `<tr tabindex="0" data-id="${u.id}" class="${u.id===choisi?'choisi':''}">${COLS.map(c=>`<td class="${c.d?'d':''}">${cellule(c,u)}</td>`).join('')}</tr>`).join('')
     : `<tr><td colspan="${COLS.length}" class="doux" style="text-align:center;padding:24px">Aucun compte ne correspond.</td></tr>`;
+}
+// Les inscrits des 7 derniers jours, du plus récent au plus ancien.
+function recents(){
+  const l = U.filter(u => u.inscrit && AUJ - u.inscrit < 7*J).sort((a,b) => b.inscrit - a.inscrit);
+  ordreRecents = l.map(u => u.id);
+  $('titre-recents').textContent = `Inscrits ces 7 derniers jours · ${l.length}`;
+  $('recents').innerHTML = l.length ? l.map(u => `<tr tabindex="0" data-id="${u.id}" class="${u.id===choisi?'choisi':''}">
+      <td><div class="qui">${av(u)}<div class="nm">${esc(u.nomComplet)}</div></div></td>
+      <td>${u.email ? esc(u.email) : '<span class="doux">sans adresse</span>'}</td>
+      <td>${fHeure(u.inscrit)}</td>
+      <td>${cellule({k:'os'}, u)}</td>
+      <td class="d">${u.additions}</td>
+      <td class="d">${u.amis_relies}</td>
+    </tr>`).join('')
+    : `<tr><td colspan="6" class="doux" style="text-align:center;padding:24px;cursor:default">Aucune inscription ces 7 derniers jours</td></tr>`;
 }
 $('entetes').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; const k = b.dataset.k; tri = {k, sens: tri.k===k ? -tri.sens : (k==='nom'||k==='os'?1:-1)}; entetes(); lignes(); });
 document.querySelector('.filtres').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; filtre = b.dataset.f; document.querySelectorAll('.filtres button').forEach(x => x.setAttribute('aria-pressed', x===b)); lignes(); });
@@ -550,15 +577,17 @@ function montrerFiche(sens){
   const pos = ordre.indexOf(choisi);
   $('pos').textContent = pos >= 0 ? `${pos+1} / ${ordre.length}` : '';
   $('prec').disabled = pos <= 0; $('suiv').disabled = pos < 0 || pos >= ordre.length-1;
-  document.querySelectorAll('#lignes tr').forEach(tr => tr.classList.toggle('choisi', tr.dataset.id === choisi));
+  document.querySelectorAll('#lignes tr, #recents tr').forEach(tr => tr.classList.toggle('choisi', tr.dataset.id === choisi));
   if (sens && !matchMedia('(prefers-reduced-motion: reduce)').matches) $('fiche').animate([{transform:`translateX(${sens*40}px)`,opacity:0},{transform:'none',opacity:1}],{duration:220,easing:'ease-out'});
   document.querySelector('.pop').scrollTop = 0;
 }
 function aller(sens){ const n = ordre.indexOf(choisi) + sens; if (n < 0 || n >= ordre.length) return; choisi = ordre[n]; montrerFiche(sens); }
-function ouvrir(tr){ if (!tr || !tr.dataset.id) return; choisi = tr.dataset.id; voile.hidden = false; document.body.style.overflow = 'hidden'; montrerFiche(0); $('fermer').focus(); }
-function fermer(){ voile.hidden = true; document.body.style.overflow = ''; const tr = document.querySelector(`#lignes tr[data-id="${choisi}"]`); if (tr) tr.focus(); }
-$('lignes').addEventListener('click', e => ouvrir(e.target.closest('tr')));
-$('lignes').addEventListener('keydown', e => { if (e.key==='Enter'||e.key===' ') { e.preventDefault(); ouvrir(e.target.closest('tr')); } });
+function ouvrir(tr){ if (!tr || !tr.dataset.id) return; ordre = tr.closest('#recents') ? ordreRecents : ordreListe; choisi = tr.dataset.id; voile.hidden = false; document.body.style.overflow = 'hidden'; montrerFiche(0); $('fermer').focus(); }
+function fermer(){ voile.hidden = true; document.body.style.overflow = ''; const tr = document.querySelector(`${ordre === ordreRecents ? '#recents' : '#lignes'} tr[data-id="${choisi}"]`); if (tr) tr.focus(); ordre = ordreListe; }
+['lignes','recents'].forEach(id => {
+  $(id).addEventListener('click', e => ouvrir(e.target.closest('tr')));
+  $(id).addEventListener('keydown', e => { if (e.key==='Enter'||e.key===' ') { e.preventDefault(); ouvrir(e.target.closest('tr')); } });
+});
 $('prec').addEventListener('click', () => aller(-1));
 $('suiv').addEventListener('click', () => aller(1));
 $('fermer').addEventListener('click', fermer);
