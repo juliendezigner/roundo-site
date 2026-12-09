@@ -235,6 +235,12 @@ dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;min-width:0;white
       <div class="kpis" id="kpis"></div>
     </section>
 
+    <section style="display:flex;flex-direction:column;gap:12px" id="site">
+      <h2>Site web roundo.fr <span class="doux" style="font-size:14px;font-weight:400">· 30 derniers jours</span></h2>
+      <div class="kpis" id="site-kpis"></div>
+      <p class="note" id="site-note"></p>
+    </section>
+
     <section style="display:flex;flex-direction:column;gap:12px">
       <h2 id="titre-recents">Inscrits ces 7 derniers jours</h2>
       <div class="tab-wrap">
@@ -364,6 +370,12 @@ async function charger(){
   }
   dessiner(data);
   montrer('tableau');
+  // Ce navigateur est celui de Julien : le compteur du site ne le compte plus.
+  try { localStorage.setItem('roundo.site.moi', '1'); } catch(_){}
+  // Le site à part : s'il manque (fonction pas encore installée), le reste
+  // du tableau s'affiche quand même.
+  const site = await sb.rpc('tableau_du_site');
+  dessinerSite(site.error ? null : site.data, site.error);
 }
 
 // ---------- Outils de dates et de montants ----------
@@ -452,6 +464,71 @@ function dessiner(data){
 
   entetes(); lignes(); recents();
   if (!$('voile').hidden && choisi) { if (U.some(u => u.id === choisi)) montrerFiche(0); else fermer(); }
+}
+
+// ---------- Le site web ----------
+// Une ligne = [date, genre, page, source, domaine, appareil]. Une ARRIVÉE est
+// une page ouverte depuis l'extérieur du site (source ≠ interne) : on ne sait
+// pas reconnaître une personne, et c'est voulu (aucun cookie).
+const SOURCES = [
+  ['instagram','Instagram','#e741bb'], ['linkedin','LinkedIn','#518fec'],
+  ['recherche','Recherche web','#2acb96'], ['facebook','Facebook','#5b51ec'],
+  ['x','X (Twitter)','#c9cfcc'], ['autre_site','Autres sites','#f5b83c'],
+  ['direct','Direct ou inconnu','#3a4441'],
+];
+const NOMS_PAGES = {'/':'Accueil','/index.html':'Accueil','/telecharger.html':'Télécharger','/telecharger':'Télécharger',
+  '/rejoindre.html':'Rejoindre (code ami)','/rejoindre':'Rejoindre (code ami)','/support.html':'Aide','/support':'Aide',
+  '/confidentialite.html':'Confidentialité','/confidentialite':'Confidentialité','/mentions-legales.html':'Mentions légales','/mentions-legales':'Mentions légales'};
+function dessinerSite(lignes, erreur){
+  if (!lignes) {
+    $('site-kpis').innerHTML = '';
+    $('site-note').textContent = erreur && /tableau_du_site|function|404/i.test(erreur.message + erreur.code)
+      ? "Le compteur du site n'est pas encore installé sur cette base."
+      : "Impossible de lire les visites du site" + (erreur ? ` : ${erreur.message}` : '.');
+    return;
+  }
+  const V = lignes.map(([d,g,page,source,domaine,app]) => ({d:new Date(d), g, page, source, domaine, app}));
+  const recent = V.filter(v => (AUJ - v.d)/J <= 30);
+  const vues = recent.filter(v => v.g === 'page');
+  const arrivees = vues.filter(v => v.source !== 'interne');
+  const clicsA = recent.filter(v => v.g === 'clic_app_store').length;
+  const clicsG = recent.filter(v => v.g === 'clic_google_play').length;
+  const parSem = semaines.map(s => V.filter(v => v.g === 'page' && v.source !== 'interne' && v.d >= s && v.d < new Date(s.getTime()+7*J)).length);
+
+  const nSrc = SOURCES.map(([k]) => arrivees.filter(v => v.source === k).length), maxSrc = Math.max(...nSrc, 1);
+  const pct = n => arrivees.length ? Math.round(n/arrivees.length*100) : 0;
+  const hb = (rangs, max) => `<div class="mini hbar">${rangs.map(([l,n,c]) => `<div style="grid-template-columns:132px 1fr 30px"><span>${esc(l)}</span><i style="width:${n/max*100}%;background:${c}"></i><b class="num">${n}</b></div>`).join('')}</div>`;
+
+  // Les domaines derrière « recherche » et « autres sites ».
+  const doms = {};
+  arrivees.filter(v => v.domaine).forEach(v => doms[v.domaine] = (doms[v.domaine]||0) + 1);
+  const topDoms = Object.entries(doms).sort((a,b) => b[1]-a[1]).slice(0,5);
+
+  const pages = {};
+  vues.forEach(v => { const n = NOMS_PAGES[v.page] || v.page; pages[n] = (pages[n]||0) + 1; });
+  const topPages = Object.entries(pages).sort((a,b) => b[1]-a[1]).slice(0,6);
+  const maxPages = Math.max(1, ...topPages.map(p => p[1]));
+
+  const apps = [['iPhone','iphone','#2acb96'],['Android','android','#7fffec'],['Ordinateur','ordinateur','#3a4441']].map(([l,k,c]) => [l, arrivees.filter(v => v.app === k).length, c]);
+  const totA = Math.max(arrivees.length, 1);
+
+  const k = [
+    {lab:'Arrivées sur le site', val:arrivees.length, g:barres(parSem,'#2acb96'),
+      det:`au-dessus de chaque barre : les arrivées de la semaine · <b>${vues.length}</b> pages vues en 30 jours`},
+    {lab:"D'où ils viennent", val:arrivees.length ? SOURCES[nSrc.indexOf(Math.max(...nSrc))][1].replace(/ \(.*\)$/,'') : '—',
+      g:hb(SOURCES.map(([,l,c],i) => [l, nSrc[i], c]), maxSrc),
+      det:`en tête : ${arrivees.length ? pct(Math.max(...nSrc)) : 0} % des arrivées${topDoms.length ? ` · détail : ${topDoms.map(([d,n]) => `${esc(d)} (${n})`).join(', ')}` : ''}`},
+    {lab:'Clics vers les magasins', val:`${clicsA} · ${clicsG}`,
+      g:hb([['App Store',clicsA,'#2acb96'],['Google Play',clicsG,'#7fffec']], Math.max(clicsA, clicsG, 1)),
+      det:"App Store · Google Play. Un clic n'est pas forcément un téléchargement"},
+    {lab:'Pages les plus vues', val:vues.length,
+      g:hb(topPages.map(([n,c]) => [n, c, '#7fffec']), maxPages), det:'toutes les pages vues, navigation dans le site comprise'},
+    {lab:'Sur quel appareil', val:`${apps[0][1]} · ${apps[1][1]} · ${apps[2][1]}`,
+      g:`<div class="mini"><div class="barre">${apps.map(p=>`<i style="width:${p[1]/totA*100}%;background:${p[2]}"></i>`).join('')}</div><ul class="liste-os">${apps.map(p=>`<li><span><i class="pt" style="background:${p[2]}"></i>${p[0]}</span><span class="num">${p[1]} · ${Math.round(p[1]/totA*100)} %</span></li>`).join('')}</ul></div>`,
+      det:'iPhone · Android · ordinateur, pour les arrivées'},
+  ];
+  $('site-kpis').innerHTML = k.map(x => `<div class="kpi"><div class="lab"><i class="pt ok"></i>${x.lab}</div><div class="val">${x.val}</div>${x.g}<div class="det">${x.det}</div></div>`).join('');
+  $('site-note').innerHTML = "Une <b>arrivée</b> = une page ouverte depuis l'extérieur du site. Sans cookie, une même personne qui revient compte deux fois. <b>Direct ou inconnu</b> = lien tapé, favori, ou application qui cache d'où l'on vient. Pour être sûr de compter Instagram et LinkedIn, mets <b>roundo.fr/?utm_source=instagram</b> dans ta bio et <b>?utm_source=linkedin</b> dans tes posts. Tes propres visites ne comptent pas depuis un navigateur où tu as ouvert ce tableau.";
 }
 
 function axe(){ return `<div class="axe"><span>${fDate(semaines[0])}</span><span>une barre = une semaine</span><span>cette sem.</span></div>`; }
