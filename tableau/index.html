@@ -85,6 +85,16 @@ header.tete{display:flex;justify-content:space-between;align-items:flex-end;gap:
 .cols-b .col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;min-width:0}
 .cols-b .col span{font-size:10.5px;color:var(--texte-clair);white-space:nowrap;letter-spacing:-.02em}
 .cols-b .col i{display:block;width:100%;border-radius:3px 3px 0 0}
+.cols-b.etiq{height:84px}
+.cols-b .col i.vide{background:transparent!important;border-bottom:1px dashed var(--bordure)}
+.etiqs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;font-size:10.5px;color:var(--texte-doux);text-align:center;font-variant-numeric:tabular-nums}
+.etiqs span{white-space:nowrap;overflow:hidden;text-overflow:clip}
+.etiqs span.ici{color:var(--texte-clair);font-weight:500}
+.kpi .lab:has(.vues){flex-wrap:wrap;row-gap:6px}
+.kpi .lab .vues{margin-left:auto;display:flex;gap:2px;background:var(--fond-doux);border:1px solid var(--bordure);border-radius:999px;padding:2px}
+.kpi .lab .vues button{font-size:11.5px;background:none;color:var(--texte-clair);border:0;border-radius:999px;padding:3px 9px;cursor:pointer}
+.kpi .lab .vues button[aria-pressed="true"]{background:var(--accent);color:var(--fond);font-weight:500}
+.kpi .lab .vues button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .hbar{gap:6px}
 .hbar div{display:grid;grid-template-columns:72px 1fr 26px;align-items:center;gap:8px;font-size:12px;color:var(--texte-clair)}
 .hbar i{display:block;height:10px;border-radius:5px;min-width:3px}
@@ -493,7 +503,9 @@ function dessinerSite(lignes, erreur){
   const arrivees = vues.filter(v => v.source !== 'interne');
   const clicsA = recent.filter(v => v.g === 'clic_app_store').length;
   const clicsG = recent.filter(v => v.g === 'clic_google_play').length;
-  const parSem = semaines.map(s => V.filter(v => v.g === 'page' && v.source !== 'interne' && v.d >= s && v.d < new Date(s.getTime()+7*J)).length);
+  // Toutes les arrivées lues, pas seulement 30 jours : la vue Mois remonte
+  // jusqu'en janvier.
+  arriveesSite = V.filter(v => v.g === 'page' && v.source !== 'interne').map(v => v.d);
 
   const nSrc = SOURCES.map(([k]) => arrivees.filter(v => v.source === k).length), maxSrc = Math.max(...nSrc, 1);
   const pct = n => arrivees.length ? Math.round(n/arrivees.length*100) : 0;
@@ -513,8 +525,7 @@ function dessinerSite(lignes, erreur){
   const totA = Math.max(arrivees.length, 1);
 
   const k = [
-    {lab:'Arrivées sur le site', val:arrivees.length, g:barres(parSem,'#2acb96'),
-      det:`au-dessus de chaque barre : les arrivées de la semaine · <b>${vues.length}</b> pages vues en 30 jours`},
+    {id:'arrivees', lab:'Arrivées sur le site', outil:selecteurVues(), val:'', g:'', det:''},
     {lab:"D'où ils viennent", val:arrivees.length ? SOURCES[nSrc.indexOf(Math.max(...nSrc))][1].replace(/ \(.*\)$/,'') : '—',
       g:hb(SOURCES.map(([,l,c],i) => [l, nSrc[i], c]), maxSrc),
       det:`en tête : ${arrivees.length ? pct(Math.max(...nSrc)) : 0} % des arrivées${topDoms.length ? ` · détail : ${topDoms.map(([d,n]) => `${esc(d)} (${n})`).join(', ')}` : ''}`},
@@ -527,9 +538,87 @@ function dessinerSite(lignes, erreur){
       g:`<div class="mini"><div class="barre">${apps.map(p=>`<i style="width:${p[1]/totA*100}%;background:${p[2]}"></i>`).join('')}</div><ul class="liste-os">${apps.map(p=>`<li><span><i class="pt" style="background:${p[2]}"></i>${p[0]}</span><span class="num">${p[1]} · ${Math.round(p[1]/totA*100)} %</span></li>`).join('')}</ul></div>`,
       det:'iPhone · Android · ordinateur, pour les arrivées'},
   ];
-  $('site-kpis').innerHTML = k.map(x => `<div class="kpi"><div class="lab"><i class="pt ok"></i>${x.lab}</div><div class="val">${x.val}</div>${x.g}<div class="det">${x.det}</div></div>`).join('');
+  $('site-kpis').innerHTML = k.map(x => `<div class="kpi"${x.id ? ` id="${x.id}"` : ''}><div class="lab"><i class="pt ok"></i>${x.outil ? `<span style="white-space:nowrap">${x.lab}</span>${x.outil}` : x.lab}</div><div class="val">${x.val}</div><div class="graphe">${x.g}</div><div class="det">${x.det}</div></div>`).join('');
+  dessinerArrivees();
   $('site-note').innerHTML = "Une <b>arrivée</b> = une page ouverte depuis l'extérieur du site. Sans cookie, une même personne qui revient compte deux fois. <b>Direct ou inconnu</b> = lien tapé, favori, ou application qui cache d'où l'on vient. Pour être sûr de compter Instagram et LinkedIn, mets <b>roundo.fr/?utm_source=instagram</b> dans ta bio et <b>?utm_source=linkedin</b> dans tes posts. Tes propres visites ne comptent pas depuis un navigateur où tu as ouvert ce tableau.";
 }
+
+// ---------- Arrivées : Jour, Semaine, Mois ----------
+// Jour = les 7 jours de la semaine en cours, lundi → dimanche.
+// Semaine = les semaines du mois en cours (lundi → dimanche, coupées aux
+//   bords du mois, donc 4 à 6 barres et leur somme fait le mois).
+// Mois = les 12 mois de l'année en cours.
+// Ce qui précède la mise en route du compteur (9 décembre 2026) ou n'est pas
+// encore arrivé n'a pas de barre : un 0 y mentirait.
+const DEBUT_COMPTEUR = new Date(2026, 11, 9);
+const VUES = [['jour','Jour'],['semaine','Semaine'],['mois','Mois']];
+let arriveesSite = [];
+let vueArrivees = (() => { try { return localStorage.getItem('roundo.tableau.vue') || 'jour'; } catch(_) { return 'jour'; } })();
+if (!VUES.some(([k]) => k === vueArrivees)) vueArrivees = 'jour';
+const JOURS = ['lun.','mar.','mer.','jeu.','ven.','sam.','dim.'];
+const MOIS_COURT = ['janv','févr','mars','avr','mai','juin','juil','août','sept','oct','nov','déc'];
+const plusJours = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+
+function selecteurVues(){
+  return `<span class="vues" role="group" aria-label="Regrouper les arrivées par">${VUES.map(([k,t]) =>
+    `<button type="button" data-vue="${k}" aria-pressed="${k === vueArrivees}">${t}</button>`).join('')}</span>`;
+}
+
+// Rend les tranches de la vue : {lab, debut, fin} (fin exclue).
+function tranchesArrivees(vue){
+  const auj = new Date(AUJ); auj.setHours(0,0,0,0);
+  if (vue === 'jour') {
+    const l = lundi(auj);
+    return JOURS.map((j, i) => ({ lab: j, debut: plusJours(l, i), fin: plusJours(l, i+1) }));
+  }
+  if (vue === 'semaine') {
+    const premier = new Date(auj.getFullYear(), auj.getMonth(), 1);
+    const suivant = new Date(auj.getFullYear(), auj.getMonth() + 1, 1);
+    const t = []; let d = premier;
+    while (d < suivant) {
+      let f = plusJours(lundi(d), 7); if (f > suivant) f = suivant;
+      t.push({ lab: `${d.getDate()}–${plusJours(f, -1).getDate()}`, debut: d, fin: f });
+      d = f;
+    }
+    return t;
+  }
+  return MOIS_COURT.map((m, i) => ({ lab: m, debut: new Date(auj.getFullYear(), i, 1), fin: new Date(auj.getFullYear(), i + 1, 1) }));
+}
+
+function dessinerArrivees(){
+  const carte = $('arrivees'); if (!carte) return;
+  const t = tranchesArrivees(vueArrivees);
+  t.forEach(x => {
+    x.ici = AUJ >= x.debut && AUJ < x.fin;
+    // Pas de barre pour l'avenir, ni pour ce que le compteur n'a pas vu.
+    x.mesure = x.debut <= AUJ && x.fin > DEBUT_COMPTEUR;
+    x.n = arriveesSite.filter(d => d >= x.debut && d < x.fin).length;
+  });
+  const total = t.reduce((s, x) => s + (x.mesure ? x.n : 0), 0);
+  const max = Math.max(1, ...t.map(x => x.mesure ? x.n : 0));
+  const a = AUJ;
+  const quoi = {
+    jour: ['cette semaine', 'un jour', `semaine du ${fDate(lundi(a))}`],
+    semaine: ['ce mois-ci', 'une semaine', `${['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'][a.getMonth()]} ${a.getFullYear()}`],
+    mois: ['cette année', 'un mois', String(a.getFullYear())],
+  }[vueArrivees];
+  carte.querySelector('.val').innerHTML = `${total.toLocaleString('fr-FR')} <span class="doux" style="font-size:13px;font-weight:400;letter-spacing:0">${quoi[0]}</span>`;
+  carte.querySelector('.graphe').innerHTML = `<div class="mini"><div class="cols-b etiq">${t.map(x =>
+    `<div class="col"><span class="num">${x.mesure ? x.n.toLocaleString('fr-FR') : ''}</span>${x.mesure
+      ? `<i style="height:${Math.max(x.n/max*56, 2)}px;background:#2acb96;opacity:${x.ici ? 0.45 : 0.9}"></i>`
+      : `<i class="vide" style="height:0"></i>`}</div>`).join('')}</div>
+    <div class="etiqs">${t.map(x => `<span${x.ici ? ' class="ici"' : ''}>${x.lab}</span>`).join('')}</div>
+    <div class="axe"><span>${quoi[2]}</span><span>une barre = ${quoi[1]}</span><span>clair = en cours</span></div></div>`;
+  carte.querySelector('.det').innerHTML = `au-dessus de chaque barre : les arrivées ${{jour:'du jour', semaine:'de la semaine', mois:'du mois'}[vueArrivees]} · pas de barre avant le 9 déc. 2026 ni dans l'avenir`;
+  carte.querySelectorAll('.vues button').forEach(b => b.setAttribute('aria-pressed', b.dataset.vue === vueArrivees));
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('#arrivees .vues button'); if (!b) return;
+  vueArrivees = b.dataset.vue;
+  try { localStorage.setItem('roundo.tableau.vue', vueArrivees); } catch(_) {}
+  dessinerArrivees();
+});
 
 function axe(){ return `<div class="axe"><span>${fDate(semaines[0])}</span><span>une barre = une semaine</span><span>cette sem.</span></div>`; }
 function barres(vals, c){
